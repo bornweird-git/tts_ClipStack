@@ -1,0 +1,56 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ClipStack.SettingsWindow"
+        Title="ClipStack Settings"
+        Width="460" SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen">
+  <StackPanel Margin="20" Spacing="14">
+
+    <StackPanel Spacing="6">
+      <TextBlock Text="History" FontWeight="SemiBold" />
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="Number of copies to keep" VerticalAlignment="Center" />
+        <NumericUpDown x:Name="MaxItems" Grid.Column="1" Width="150"
+                       Minimum="1" Maximum="1000" Increment="5" FormatString="0" />
+      </Grid>
+      <TextBlock Text="Pinned items are kept on top of this number and are never removed automatically."
+                 FontSize="12" Opacity="0.6" TextWrapping="Wrap" />
+      <CheckBox x:Name="SaveHistory" Content="Keep history after quitting" />
+      <CheckBox x:Name="SkipConcealed" Content="Don't record passwords (copies marked private by password managers)" />
+    </StackPanel>
+
+    <Separator />
+
+    <StackPanel Spacing="6">
+      <TextBlock Text="Shortcut" FontWeight="SemiBold" />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <CheckBox x:Name="HotkeyEnabled" VerticalAlignment="Center" />
+        <TextBlock x:Name="HotkeyPrefix" VerticalAlignment="Center" />
+        <ComboBox x:Name="HotkeyLetter" Width="70" VerticalAlignment="Center" />
+        <TextBlock Text="opens the history" VerticalAlignment="Center" />
+      </StackPanel>
+      <CheckBox x:Name="AutoPaste" Content="Paste the chosen item into the app in front" />
+      <Border x:Name="PermissionPanel" Background="#22FFA500" CornerRadius="6" Padding="10">
+        <StackPanel Spacing="8">
+          <TextBlock x:Name="HotkeyStatusText" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="OpenPermissions" Content="Open Accessibility Settings" />
+            <Button x:Name="RetryHotkey" Content="Try Again" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+
+    <Separator />
+
+    <StackPanel Spacing="6">
+      <TextBlock Text="General" FontWeight="SemiBold" />
+      <CheckBox x:Name="LaunchAtLogin" Content="Start ClipStack when I log in" />
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock x:Name="DataPath" FontSize="12" Opacity="0.6" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <Button x:Name="OpenFolder" Grid.Column="1" Content="Show Files" Margin="8,0,0,0" />
+      </Grid>
+    </StackPanel>
+  </StackPanel>
+</Window>
