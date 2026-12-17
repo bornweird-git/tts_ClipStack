@@ -195,7 +195,8 @@ public partial class App : Application
         foreach (var item in recent)
         {
             string label = item.Preview.Length > 50 ? item.Preview[..50] + "…" : item.Preview;
-            var entry = new NativeMenuItem((item.Pinned ? "📌 " : "") + label);
+            // Menus treat "_" as an access-key marker and drop it; "__" shows one underscore.
+            var entry = new NativeMenuItem((item.Pinned ? "📌 " : "") + label.Replace("_", "__"));
             entry.Click += async (_, _) =>
             {
                 await _picker.Clipboard!.SetTextAsync(item.Text);
