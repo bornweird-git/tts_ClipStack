@@ -26,8 +26,12 @@ public partial class PickerWindow : Window
         app.History.Changed += () => { if (IsVisible) Refresh(); };
 
         string mod = OperatingSystem.IsMacOS() ? "⌘" : "Ctrl+";
-        Hints.Text = $"↵ copy · {mod}1–9 quick copy · {mod}P pin · {mod}⌫ delete · esc close";
+        _hintText = $"↵ copy · {mod}T type · {mod}1–9 quick copy · {mod}P pin · {mod}⌫ delete · {mod}/ help · esc close";
+        Hints.Text = _hintText;
     }
+
+    private readonly string _hintText = "";
+    private CancellationTokenSource? _messageTimer;
 
     public void ShowPicker()
     {
@@ -37,6 +41,7 @@ public partial class PickerWindow : Window
             return;
         }
         Search.Text = "";
+        ShowHints();
         Refresh();
         CenterOnScreen();
         Show();
@@ -46,12 +51,25 @@ public partial class PickerWindow : Window
 
     private void CenterOnScreen()
     {
-        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        var screen = ScreenWithPointer() ?? Screens.ScreenFromWindow(this) ?? Screens.Primary;
         if (screen is null) return;
         var area = screen.WorkingArea;
         double scale = screen.Scaling;
         int w = (int)(Width * scale), h = (int)(Height * scale);
         Position = new PixelPoint(area.X + (area.Width - w) / 2, area.Y + Math.Max(0, (area.Height - h) / 3));
+    }
+
+    /// <summary>
+    /// The screen the mouse pointer is on, so the list opens where you're working rather than on the
+    /// main screen. Avalonia reports macOS screens in points and Windows screens in pixels, the same units
+    /// as the pointer position; the second check covers screens reported in pixels on macOS.
+    /// </summary>
+    private Avalonia.Platform.Screen? ScreenWithPointer()
+    {
+        if (Native.CursorPosition() is not var (x, y)) return null;
+        var all = Screens.All;
+        return all.FirstOrDefault(s => s.Bounds.Contains(new PixelPoint((int)x, (int)y)))
+            ?? all.FirstOrDefault(s => s.Bounds.Contains(new PixelPoint((int)(x * s.Scaling), (int)(y * s.Scaling))));
     }
 
     private void Refresh()
@@ -93,6 +111,13 @@ public partial class PickerWindow : Window
             case Key.Up:
                 Move(e.Key == Key.Down ? 1 : -1);
                 break;
+            case Key.T when primary && item is not null:
+                await TypeAsync(item);
+                break;
+            case Key.OemQuestion when primary:
+                _app.ShowHelp(); // shown first, so closing the list doesn't hide ClipStack
+                Hide();
+                break;
             case Key.P when primary && item is not null:
                 _app.History.TogglePin(item);
                 break;
@@ -130,6 +155,47 @@ public partial class PickerWindow : Window
             await Task.Delay(150); // give the previous app a moment to take focus back
             HotkeyService.SimulatePaste();
         }
+    }
+
+    /// <summary>
+    /// Types the item into the app that was in front, one key at a time, for places paste doesn't reach
+    /// such as remote desktop sessions. Limited to <see cref="KeyTyper.MaxLength"/> characters.
+    /// </summary>
+    private async Task TypeAsync(ClipItem item)
+    {
+        if (!KeyTyper.CanType(item.Text))
+        {
+            ShowMessage($"Too long to type: {item.Text.Length} characters (the limit is {KeyTyper.MaxLength}). Use ↵ to copy it instead.");
+            return;
+        }
+        if (!HotkeyService.HasPermission())
+        {
+            ShowMessage("Typing needs the Accessibility permission. Open Settings to allow it.");
+            return;
+        }
+        _app.History.Add(item.Text); // move it to the top, like copying does; the clipboard is left alone
+        Dismiss();
+        await Task.Delay(200); // give the previous app a moment to take focus back
+        await KeyTyper.TypeAsync(item.Text);
+    }
+
+    private async void ShowMessage(string message)
+    {
+        _messageTimer?.Cancel();
+        var cts = _messageTimer = new CancellationTokenSource();
+        Hints.Text = message;
+        Hints.Opacity = 1;
+        try { await Task.Delay(TimeSpan.FromSeconds(4), cts.Token); }
+        catch (TaskCanceledException) { return; }
+        ShowHints();
+    }
+
+    private void ShowHints()
+    {
+        _messageTimer?.Cancel();
+        _messageTimer = null;
+        Hints.Text = _hintText;
+        Hints.Opacity = 0.6;
     }
 
     private void Dismiss()

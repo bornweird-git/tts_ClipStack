@@ -16,6 +16,8 @@ public sealed class HotkeyService : IDisposable
     private readonly Action _onHotkey;
     private SimpleGlobalHook? _hook;
     private KeyCode _key = KeyCode.VcV;
+    private AppSettings? _settings;
+    private DispatcherTimer? _permissionTimer;
 
     public HotkeyService(Action onHotkey) => _onHotkey = onHotkey;
 
@@ -33,6 +35,8 @@ public sealed class HotkeyService : IDisposable
 
     public void Apply(AppSettings settings)
     {
+        _settings = settings;
+        StopWaitingForPermission();
         _key = Enum.TryParse<KeyCode>("Vc" + settings.HotkeyLetter, out var k) ? k : KeyCode.VcV;
 
         if (!settings.HotkeyEnabled)
@@ -47,6 +51,7 @@ public sealed class HotkeyService : IDisposable
         if (!HasPermission(prompt: true))
         {
             SetStatus(HotkeyStatus.NeedsPermission, null);
+            WaitForPermission();
             return;
         }
 
@@ -63,7 +68,12 @@ public sealed class HotkeyService : IDisposable
             var status = ex is HookException { Result: UioHookResult.ErrorAxApiDisabled or UioHookResult.ErrorAxApiRevoked }
                 ? HotkeyStatus.NeedsPermission
                 : HotkeyStatus.Failed;
-            Dispatcher.UIThread.Post(() => SetStatus(status, ex?.Message));
+            Dispatcher.UIThread.Post(() =>
+            {
+                Stop();
+                SetStatus(status, ex?.Message);
+                if (status == HotkeyStatus.NeedsPermission) WaitForPermission();
+            });
         }, TaskScheduler.Default);
     }
 
@@ -97,6 +107,29 @@ public sealed class HotkeyService : IDisposable
         StatusChanged?.Invoke();
     }
 
+    /// <summary>
+    /// macOS doesn't tell an app when it's given the Accessibility permission, so check every 2 seconds
+    /// and start the shortcut as soon as it's allowed, without a restart.
+    /// </summary>
+    private void WaitForPermission()
+    {
+        if (_permissionTimer is not null) return;
+        _permissionTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _permissionTimer.Tick += (_, _) =>
+        {
+            if (!HasPermission() || _settings is null) return;
+            StopWaitingForPermission();
+            Apply(_settings);
+        };
+        _permissionTimer.Start();
+    }
+
+    private void StopWaitingForPermission()
+    {
+        _permissionTimer?.Stop();
+        _permissionTimer = null;
+    }
+
     private void Stop()
     {
         if (_hook is null) return;
@@ -105,5 +138,9 @@ public sealed class HotkeyService : IDisposable
         _hook = null;
     }
 
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        StopWaitingForPermission();
+        Stop();
+    }
 }

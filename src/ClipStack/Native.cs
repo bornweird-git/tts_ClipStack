@@ -31,9 +31,70 @@ internal static partial class Native
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { }
     }
 
+    /// <summary>True while Shift, Ctrl, Alt/Option or ⌘/Windows is held down on the physical keyboard.</summary>
+    public static bool ModifierKeysDown()
+    {
+        try
+        {
+            if (OperatingSystem.IsMacOS()) return Mac.ModifierKeysDown();
+            if (OperatingSystem.IsWindows()) return Win.ModifierKeysDown();
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { }
+        return false;
+    }
+
+    /// <summary>
+    /// Where the mouse pointer is, or null if unknown. macOS: points, origin at the top left of the main
+    /// display. Windows: pixels on the virtual desktop.
+    /// </summary>
+    public static (double X, double Y)? CursorPosition()
+    {
+        try
+        {
+            if (OperatingSystem.IsMacOS()) return Mac.CursorPosition();
+            if (OperatingSystem.IsWindows()) return Win.CursorPosition();
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { }
+        return null;
+    }
+
     private static partial class Mac
     {
         private const string ObjC = "/usr/lib/libobjc.A.dylib";
+        private const string CoreGraphics = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
+        private const string CoreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct CGPoint { public double X, Y; }
+
+        [LibraryImport(CoreGraphics)]
+        private static partial ulong CGEventSourceFlagsState(int stateId);
+
+        [LibraryImport(CoreGraphics)]
+        private static partial nint CGEventCreate(nint source);
+
+        [LibraryImport(CoreGraphics)]
+        private static partial CGPoint CGEventGetLocation(nint evt);
+
+        [LibraryImport(CoreFoundation)]
+        private static partial void CFRelease(nint obj);
+
+        private const int HidSystemState = 1;
+        private const ulong ShiftCtrlOptCmd = 0x20000 | 0x40000 | 0x80000 | 0x100000;
+
+        public static bool ModifierKeysDown() => (CGEventSourceFlagsState(HidSystemState) & ShiftCtrlOptCmd) != 0;
+
+        public static (double, double)? CursorPosition()
+        {
+            nint evt = CGEventCreate(0);
+            if (evt == 0) return null;
+            try
+            {
+                var p = CGEventGetLocation(evt);
+                return (p.X, p.Y);
+            }
+            finally { CFRelease(evt); }
+        }
 
         [LibraryImport(ObjC, StringMarshalling = StringMarshalling.Utf8)]
         private static partial nint objc_getClass(string name);
@@ -67,5 +128,23 @@ internal static partial class Native
     {
         [LibraryImport("user32.dll")]
         public static partial uint GetClipboardSequenceNumber();
+
+        [LibraryImport("user32.dll")]
+        private static partial short GetAsyncKeyState(int vKey);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct POINT { public int X, Y; }
+
+        [LibraryImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool GetCursorPos(out POINT point);
+
+        // VK_SHIFT, VK_CONTROL, VK_MENU (Alt), VK_LWIN, VK_RWIN
+        private static readonly int[] Modifiers = [0x10, 0x11, 0x12, 0x5B, 0x5C];
+
+        public static bool ModifierKeysDown() => Modifiers.Any(vk => (GetAsyncKeyState(vk) & 0x8000) != 0);
+
+        public static (double, double)? CursorPosition() =>
+            GetCursorPos(out var p) ? (p.X, p.Y) : null;
     }
 }

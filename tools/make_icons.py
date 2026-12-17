@@ -64,14 +64,28 @@ def colored(x, y, inset=0.0):
     gx, gy = (x - 0.2) / 0.6, (y - 0.2) / 0.6
     if 0 <= gx <= 1 and 0 <= gy <= 1 and glyph(gx, gy):
         return (255, 255, 255, 1.0)
-    t = y  # vertical gradient, blue
-    return (round(59 + (29 - 59) * t), round(130 + (78 - 130) * t), round(246 + (216 - 246) * t), 1.0)
+    return forest(x, y)
+
+# Forest gradient: sunlit moss at the top left, through fern, down to deep pine at the bottom right.
+FOREST_STOPS = ((0.0, (88, 140, 78)), (0.45, (34, 88, 52)), (1.0, (10, 36, 24)))
+
+def forest(x, y):
+    t = min(max(0.35 * x + 0.65 * y, 0.0), 1.0)  # mostly top to bottom, leaning toward the bottom right
+    for (t0, c0), (t1, c1) in zip(FOREST_STOPS, FOREST_STOPS[1:]):
+        if t <= t1:
+            f = (t - t0) / (t1 - t0)
+            base = [c0[i] + (c1[i] - c0[i]) * f for i in range(3)]
+            break
+    # Soft light through the canopy, near the top left.
+    d2 = (x - 0.28) ** 2 + (y - 0.12) ** 2
+    glow = max(0.0, 1 - d2 / 0.30) ** 2 * 26
+    return (round(min(255, base[0] + glow * 0.9)), round(min(255, base[1] + glow)), round(min(255, base[2] + glow * 0.6)), 1.0)
 
 def tray_colored(x, y):
-    # Windows tray: blue glyph with a white halo-free look that reads on light and dark taskbars
+    # Windows tray: a light forest-green glyph that reads on both light and dark taskbars
     gx, gy = (x - 0.04) / 0.92, (y - 0.04) / 0.92
     if 0 <= gx <= 1 and 0 <= gy <= 1 and glyph(gx, gy):
-        return (96, 165, 250, 1.0)
+        return (102, 178, 104, 1.0)
     return (0, 0, 0, 0.0)
 
 def ico(pngs):

@@ -1,0 +1,19 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ClipStack.HelpWindow"
+        Title="ClipStack Help"
+        Width="480" Height="600"
+        WindowStartupLocation="CenterScreen">
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Padding="20,10" BorderBrush="#33808080" BorderThickness="0,1,0,0">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBlock x:Name="VersionText" FontSize="12" Opacity="0.6" VerticalAlignment="Center" />
+        <Button x:Name="FullGuide" Grid.Column="1" Content="Full Guide" Margin="8,0,0,0" />
+        <Button x:Name="VersionHistory" Grid.Column="2" Content="Version History" Margin="8,0,0,0" />
+      </Grid>
+    </Border>
+    <ScrollViewer>
+      <StackPanel x:Name="Body" Margin="20" Spacing="6" />
+    </ScrollViewer>
+  </DockPanel>
+</Window>

@@ -13,6 +13,7 @@ public partial class App : Application
     private ClipboardWatcher _watcher = null!;
     private PickerWindow _picker = null!;
     private SettingsWindow? _settingsWindow;
+    private HelpWindow? _helpWindow;
     private NativeMenu _recentMenu = null!;
     private NativeMenuItem _showItem = null!;
     private NativeMenuItem _pauseItem = null!;
@@ -21,7 +22,8 @@ public partial class App : Application
     public HistoryStore History { get; private set; } = null!;
     public HotkeyService Hotkey { get; private set; } = null!;
 
-    public bool SettingsOpen => _settingsWindow is { IsVisible: true };
+    /// <summary>True while Settings or Help is open, so closing the history doesn't hide them.</summary>
+    public bool SettingsOpen => _settingsWindow is { IsVisible: true } || _helpWindow is { IsVisible: true };
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -30,6 +32,17 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+#if DEBUG
+            if (desktop.Args?.Contains("--print-screens") == true)
+            {
+                // Prints how the screens and the pointer are reported, then quits without touching history.
+                var probe = new Window();
+                foreach (var sc in probe.Screens.All)
+                    Console.WriteLine($"screen bounds={sc.Bounds} work={sc.WorkingArea} scale={sc.Scaling} primary={sc.IsPrimary}");
+                Console.WriteLine($"cursor={Native.CursorPosition()}");
+                Environment.Exit(0);
+            }
+#endif
 
             Settings = AppSettings.Load();
             History = new HistoryStore(Settings);
@@ -55,6 +68,7 @@ public partial class App : Application
             // Handy when testing: open a window right away instead of waiting for the hotkey.
             if (desktop.Args?.Contains("--show-history") == true) Avalonia.Threading.Dispatcher.UIThread.Post(ShowPicker);
             if (desktop.Args?.Contains("--show-settings") == true) Avalonia.Threading.Dispatcher.UIThread.Post(ShowSettings);
+            if (desktop.Args?.Contains("--show-help") == true) Avalonia.Threading.Dispatcher.UIThread.Post(ShowHelp);
 
 #if DEBUG
             int snap = Array.IndexOf(desktop.Args ?? [], "--snapshot");
@@ -82,6 +96,17 @@ public partial class App : Application
         }
         _settingsWindow.Show();
         _settingsWindow.Activate();
+    }
+
+    public void ShowHelp()
+    {
+        if (_helpWindow is null)
+        {
+            _helpWindow = new HelpWindow(this);
+            _helpWindow.Closed += (_, _) => _helpWindow = null;
+        }
+        _helpWindow.Show();
+        _helpWindow.Activate();
     }
 
     /// <summary>Called by the settings window after any change.</summary>
@@ -115,6 +140,9 @@ public partial class App : Application
         var settings = new NativeMenuItem("Settings…");
         settings.Click += (_, _) => ShowSettings();
 
+        var help = new NativeMenuItem("Help");
+        help.Click += (_, _) => ShowHelp();
+
         var quit = new NativeMenuItem("Quit ClipStack");
         quit.Click += (_, _) => (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();
 
@@ -126,6 +154,7 @@ public partial class App : Application
             _pauseItem,
             clear,
             settings,
+            help,
             new NativeMenuItemSeparator(),
             quit,
         };

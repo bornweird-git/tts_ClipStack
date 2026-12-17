@@ -24,6 +24,12 @@ public partial class SettingsWindow : Window
         HotkeyPrefix.Text = OperatingSystem.IsMacOS() ? "⌘ ⇧ +" : "Ctrl + Shift +";
         HotkeyLetter.ItemsSource = Enumerable.Range('A', 26).Select(c => ((char)c).ToString()).ToList();
         HotkeyLetter.SelectedItem = s.HotkeyLetter;
+        string mod = OperatingSystem.IsMacOS() ? "⌘" : "Ctrl+";
+        PickerKeys.Text = $"In the history, ↵ copies the selected item and {mod}T types it key by key, for remote "
+            + $"desktop and other places paste doesn't work (up to {KeyTyper.MaxLength} characters).";
+        VersionText.Text = $"ClipStack {AppVersion.Current}";
+        WhatsNew.Click += (_, _) => Open(AppVersion.HistoryUrl);
+        Help.Click += (_, _) => app.ShowHelp();
         AutoPaste.IsChecked = s.AutoPaste;
         LaunchAtLogin.IsChecked = s.LaunchAtLogin;
         DataPath.Text = AppPaths.DataDir;
@@ -67,11 +73,13 @@ public partial class SettingsWindow : Window
         PermissionPanel.IsVisible = needsPermission || hotkey.Status == HotkeyStatus.Failed;
         HotkeyStatusText.Text = hotkey.Status == HotkeyStatus.Failed
             ? $"The shortcut could not start: {hotkey.Error}"
-            : "macOS needs to allow ClipStack under Privacy & Security › Accessibility for the shortcut and "
-              + "automatic paste to work. Turn ClipStack on there, then click Try Again.";
+            : "macOS needs to allow ClipStack under Privacy & Security › Accessibility for the shortcut, "
+              + "typing and automatic paste. Turn ClipStack on there and it starts working within a few seconds. "
+              + "If it's already on, select it, remove it with −, then add it again: macOS treats each new "
+              + "version as a different app.";
     }
 
-    private static void Open(string target)
+    internal static void Open(string target)
     {
         try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }

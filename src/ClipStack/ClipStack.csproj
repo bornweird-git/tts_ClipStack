@@ -10,7 +10,19 @@
     <ApplicationIcon>Assets/app.ico</ApplicationIcon>
     <AssemblyName>ClipStack</AssemblyName>
     <RootNamespace>ClipStack</RootNamespace>
-    <Version>1.0.0</Version>
+    <!--
+      Version = {major}.{months}.{days}, counted from the day the project started (2026-12-15):
+      whole months since then, then the days left over. Worked out at build time, so a build on
+      2027-01-20 is 1.1.5. Raise VersionMajor for big changes. Override with -p:Version=x.y.z.
+    -->
+    <VersionMajor>1</VersionMajor>
+    <VersionEpoch>2026-12-15</VersionEpoch>
+    <_Epoch>$([System.DateTime]::ParseExact($(VersionEpoch), 'yyyy-MM-dd', null))</_Epoch>
+    <_Today>$([System.DateTime]::Today)</_Today>
+    <_Months>$([MSBuild]::Subtract($([MSBuild]::Add($([MSBuild]::Multiply($([System.DateTime]::Parse($(_Today)).Year), 12)), $([System.DateTime]::Parse($(_Today)).Month))), $([MSBuild]::Add($([MSBuild]::Multiply($([System.DateTime]::Parse($(_Epoch)).Year), 12)), $([System.DateTime]::Parse($(_Epoch)).Month)))))</_Months>
+    <_Months Condition="$([System.DateTime]::Parse($(_Today)).Day) &lt; $([System.DateTime]::Parse($(_Epoch)).Day)">$([MSBuild]::Subtract($(_Months), 1))</_Months>
+    <_Days>$([System.DateTime]::Parse($(_Today)).Subtract($([System.DateTime]::Parse($(_Epoch)).AddMonths($(_Months)))).Days)</_Days>
+    <Version Condition="'$(Version)' == ''">$(VersionMajor).$(_Months).$(_Days)</Version>
     <Product>ClipStack</Product>
   </PropertyGroup>
 
