@@ -61,3 +61,7 @@ Debug builds accept `--show-history`, `--show-settings` and `--snapshot DIR` (re
 - Text only. Images and files are not recorded.
 - Copies over 1,000,000 characters are skipped.
 - Windows has been built but not yet tested on a Windows machine.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

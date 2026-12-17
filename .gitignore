@@ -4,3 +4,7 @@ dist/
 .DS_Store
 *.user
 .vs/
+
+# Local notes for Claude (kept private)
+CLAUDE.md
+docs/prompt-history.md
