@@ -4,7 +4,7 @@ Versions are `{major}.{months}.{days}`, counted from the day ClipStack was start
 since then, then the days left over. A version built on 2027-01-20 is 1.1.5. The major number goes up for big
 changes.
 
-## Unreleased
+## 1.0.8 — 2026-12-23
 
 - **Fixed:** the Recent menu dropped the first underscore of an item, so `my_file_name` showed as
   `myfile_name`. The copy itself was always stored and pasted correctly.
